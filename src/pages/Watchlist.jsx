@@ -13,6 +13,8 @@ function Watchlist() {
   const [movies, setMovies] = useState(loadMovies);
   const [title, setTitle] = useState("");
   const [result, setResult] = useState(null);
+  const [results, setResults] = useState([]);
+  const [index, setIndex] = useState(0);
   const [filter, setFilter] = useState("All");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -33,6 +35,8 @@ function Watchlist() {
     e.preventDefault();
     setError("");
     setResult(null);
+    setResults([]);
+    setIndex(0);
 
     if (title.trim() === "") {
       setError("Please enter a movie title.");
@@ -43,7 +47,36 @@ function Watchlist() {
 
     try {
       const response = await fetch(
-        `https://www.omdbapi.com/?apikey=${API_KEY}&t=${encodeURIComponent(title.trim())}&type=movie`
+        `https://www.omdbapi.com/?apikey=${API_KEY}&s=${encodeURIComponent(title.trim())}&type=movie`
+      );
+
+      if (!response.ok) {
+        throw new Error("Could not connect to the movie service.");
+      }
+
+      const data = await response.json();
+
+      if (data.Response === "False") {
+        setError(data.Error);
+      } else {
+        const topFive = data.Search.slice(0, 5);
+        setResults(topFive);
+        await chooseMovie(topFive[0].imdbID);
+      }
+    } catch {
+      setError("Could not load the movie. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function chooseMovie(imdbID) {
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        `https://www.omdbapi.com/?apikey=${API_KEY}&i=${imdbID}`
       );
 
       if (!response.ok) {
@@ -62,6 +95,27 @@ function Watchlist() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function showNext() {
+    const nextIndex = index + 1;
+
+    if (nextIndex >= results.length) {
+      setResult(null);
+      setError("No more matches. Try a more specific title.");
+      return;
+    }
+
+    setIndex(nextIndex);
+    chooseMovie(results[nextIndex].imdbID);
+  }
+
+  function cancelSearch() {
+    setResult(null);
+    setResults([]);
+    setIndex(0);
+    setTitle("");
+    setError("");
   }
 
   function addMovie() {
@@ -86,9 +140,7 @@ function Watchlist() {
     };
 
     setMovies([...movies, newMovie]);
-    setResult(null);
-    setTitle("");
-    setError("");
+    cancelSearch();
   }
 
   function toggleWatched(id) {
@@ -174,7 +226,17 @@ function Watchlist() {
               : `${result.imdbRating}/10`}
           </p>
 
-          <button onClick={addMovie}>Add to Watchlist</button>
+          <div className="actions">
+            <button onClick={addMovie} disabled={loading}>
+              Yes, add to Watchlist
+            </button>
+            <button onClick={showNext} disabled={loading}>
+              No, show another
+            </button>
+            <button onClick={cancelSearch} disabled={loading}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
 
