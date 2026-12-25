@@ -8,7 +8,7 @@ Users can create an account, search movies through a secure backend OMDb proxy o
 
 ## Live Links
 
-- **Frontend (GitHub Pages):** `https://<your-github-username>.github.io/<your-repo-name>/`
+- **Frontend (GitHub Pages):** https://adamtrawi.github.io/movie-watchlist-phase2/
 - **Backend API (Render / Railway):** `https://<your-backend-url>/api/health`
 
 *(Replace the placeholders above once you deploy.)*
