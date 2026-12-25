@@ -187,11 +187,17 @@ Open `http://localhost:5173` in your browser.
 
 ## Screenshots
 
+### My Watchlist (Phase 2 — Full CRUD & MySQL Sync)
+![My Watchlist Phase 2](./frontend/src/assets/WatchlistPhase2.png)
+
+### User Dashboard (Bonus)
+![User Dashboard](./frontend/src/assets/UserDashboard.png)
+
+### Admin Dashboard (Bonus & RBAC)
+![Admin Dashboard](./frontend/src/assets/AdminDashboard.png)
+
 ### Home Page
 ![Home Page](./frontend/src/assets/Home.PNG)
-
-### My Watchlist Page
-![My Watchlist Page](./frontend/src/assets/MyWatchlist.PNG)
 
 ### Features Page
 ![Features Page](./frontend/src/assets/Features.PNG)
@@ -201,5 +207,3 @@ Open `http://localhost:5173` in your browser.
 
 ### Contact Page
 ![Contact Page](./frontend/src/assets/Contact.PNG)
-
-*(After running Phase 2 locally or on GitHub Pages, capture and add screenshots of the **Login/Signup**, **User Dashboard**, and **Admin Dashboard** screens here and in your PDF report.)*
