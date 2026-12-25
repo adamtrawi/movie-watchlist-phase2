@@ -1,9 +1,11 @@
+import { existsSync } from "fs";
 import { readFile } from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import mysql from "mysql2/promise";
 import bcrypt from "bcryptjs";
 import dotenv from "dotenv";
+import { getDatabaseConfig } from "../config/db.js";
 
 dotenv.config();
 
@@ -11,31 +13,74 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SCHEMA_PATH = path.join(__dirname, "..", "..", "database", "schema.sql");
 
+// Fallback SQL used when a cloud host (like Railway) only copies the backend/ folder
+const FALLBACK_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  phone VARCHAR(30) DEFAULT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS watchlist_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  imdb_id VARCHAR(30) DEFAULT NULL,
+  title VARCHAR(200) NOT NULL,
+  release_year VARCHAR(10) DEFAULT NULL,
+  genre VARCHAR(150) NOT NULL DEFAULT 'General',
+  poster_url TEXT DEFAULT NULL,
+  imdb_rating VARCHAR(10) NOT NULL DEFAULT 'N/A',
+  personal_rating TINYINT DEFAULT NULL,
+  notes TEXT DEFAULT NULL,
+  watched BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_watchlist_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE CASCADE,
+  CONSTRAINT unique_user_imdb
+    UNIQUE (user_id, imdb_id)
+);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT DEFAULT NULL,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL,
+  subject VARCHAR(150) NOT NULL DEFAULT 'General Inquiry',
+  message TEXT NOT NULL,
+  status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_contact_user
+    FOREIGN KEY (user_id) REFERENCES users(id)
+    ON DELETE SET NULL
+);
+`;
+
 /**
  * Creates the database (when using local credentials), runs database/schema.sql,
  * and inserts demo accounts + sample records if they do not exist yet.
  */
 async function initDatabase() {
   const connectionUrl = process.env.MYSQL_URL || process.env.DATABASE_URL;
-  const dbName = process.env.DB_NAME || "movielist_db";
-  const useSsl = process.env.DB_SSL === "true";
+  const baseConfig = getDatabaseConfig();
 
   let connection;
 
   if (connectionUrl) {
     connection = await mysql.createConnection({
-      uri: connectionUrl,
+      ...baseConfig,
       multipleStatements: true,
-      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
   } else {
+    const { database: dbName, ...serverOnlyConfig } = baseConfig;
     connection = await mysql.createConnection({
-      host: process.env.DB_HOST || "localhost",
-      port: Number(process.env.DB_PORT) || 3306,
-      user: process.env.DB_USER || "root",
-      password: process.env.DB_PASSWORD || "",
+      ...serverOnlyConfig,
       multipleStatements: true,
-      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
 
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
@@ -43,7 +88,9 @@ async function initDatabase() {
   }
 
   try {
-    const schemaSql = await readFile(SCHEMA_PATH, "utf-8");
+    const schemaSql = existsSync(SCHEMA_PATH)
+      ? await readFile(SCHEMA_PATH, "utf-8")
+      : FALLBACK_SCHEMA_SQL;
     await connection.query(schemaSql);
     console.log("Database tables verified/created successfully.");
 
